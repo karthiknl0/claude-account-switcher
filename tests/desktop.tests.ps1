@@ -210,6 +210,17 @@ Put (Join-Path $fresh 'claude-code-sessions\acct-old\org-old\scheduled-tasks.jso
 Check 'another account''s folder is never filled'            ((Sync-CodeSessions @($profA) $fresh) -eq 0 -and @(Get-ChildItem $fresh -Recurse -File -Filter 'local_*.json').Count -eq 0)
 Check 'only the signed-in account''s folder is filled'       (@(Get-ChildItem $liveOld -File -Filter 'local_*.json').Count -eq 0)
 Check 'the live profile''s own entry is left untouched'      ((Get-Content (Join-Path $liveOwn 'local_5555.json') -Raw) -like '*live own*')
+# An account signed in straight in the app, with no saved copy of its own,
+# still gets the saved accounts' sessions (claude-switch does this on start).
+$unsaved = Join-Path $work 'sess\unsaved'
+$unsOwn  = Join-Path $unsaved 'claude-code-sessions\acct-x\org-x'
+Put (Join-Path $unsaved 'config.json') '{"lastKnownAccountUuid":"acct-x"}'
+Put (Join-Path $unsOwn 'local_7777.json') '{"cliSessionId":"cli-7","title":"unsaved own"}'
+$n = Sync-CodeSessions @($profA, $profB) $unsaved
+Check 'an unsaved live account gets the saved sessions'      ($n -gt 0 -and (Test-Path (Join-Path $unsOwn 'local_1111.json')) -and (Test-Path (Join-Path $unsOwn 'local_9999.json')))
+Check 'its own entry is kept as it was'                      ((Get-Content (Join-Path $unsOwn 'local_7777.json') -Raw) -like '*unsaved own*')
+$src = Get-Content (Join-Path $PSScriptRoot '..\src\claude-switch.ps1') -Raw
+Check 'claude-switch shares into an unsaved live account'    ($src -match '(?s)if \(-not \$currentAcct -and \(\$live\.State[^\n]*\n\s*\$carried = Sync-CodeSessions[^\n]*\$root')
 Put (Join-Path $DtStore '.no-session-share') ''
 Put (Join-Path $sA 'local_4444.json') '{"cliSessionId":"cli-4"}'
 Check 'sharing can be switched off'                        ((Sync-CodeSessions @($profA) $profB) -eq 0)

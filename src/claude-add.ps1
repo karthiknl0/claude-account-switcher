@@ -59,6 +59,14 @@ if (-not $email) {
     }
 }
 
+if ($DtMac -and $email -ne $detected) {
+    $why = Get-SaveConflict @(Get-SavedAccounts) $root $email
+    if ($why) {
+        Write-Host "Not saved: $why." -ForegroundColor Red
+        Start-Sleep -Seconds 4; return
+    }
+}
+
 Write-Host "Closing Claude..." -ForegroundColor Cyan
 if (-not (Stop-Claude $root)) {
     Write-Host "Could not fully close Claude (session still locked)." -ForegroundColor Red
@@ -86,6 +94,7 @@ if (-not (Copy-ClaudeProfile $root $profileDest $true)) {
     Start-Sleep -Seconds 3; return
 }
 
+if ($DtMac) { Protect-Store }
 [ordered]@{ email = $email; savedAt = (Get-Date -Format o); sourceRoot = $root; profileFormat = 3 } |
     ConvertTo-Json | Set-Content -Path (Join-Path $dest 'meta.json') -Encoding UTF8
 

@@ -49,6 +49,33 @@ if ($liveEmail) {
     $syncBack = [bool]$currentAcct
 }
 
+# macOS: when the email can't be verified, go by the account id the app records,
+# not by the marker, and never copy a different account over a saved one. With
+# no Keychain access a signed-out app looks the same, so ask before refreshing.
+$foreign = $false
+$askRefresh = $false
+if ($DtMac -and -not $liveEmail -and ($live.State -eq 'SIGNEDIN' -or $live.State -eq 'UNKNOWN')) {
+    $found       = Resolve-UnverifiedAccount $list $root (Get-CurrentMarker)
+    $currentAcct = $found.Account
+    $foreign     = $found.Foreign
+    $syncBack    = [bool]$currentAcct
+    $askRefresh  = $syncBack -and $live.State -eq 'UNKNOWN'
+}
+
+# An account signed in straight in the app (never saved with claude-add) is
+# never switched to or saved, so no other step would ever give it the other
+# accounts' Code-tab sessions. Add them now, before the picker: add-only, new
+# files only, so it is safe while the app is open and even if you then cancel.
+if (-not $currentAcct -and ($live.State -eq 'SIGNEDIN' -or $live.State -eq 'UNKNOWN')) {
+    $carried = Sync-CodeSessions @($list | ForEach-Object { $_.Profile }) $root
+    if ($carried -gt 0) {
+        $who = if ($liveEmail) { $liveEmail } else { 'the signed-in account' }
+        Write-Host "Added $carried Code session(s) from your saved accounts to $who's list." -ForegroundColor Green
+        Write-Host "Close and reopen the Claude app to see them (or save it with 'claude-add-account')." -ForegroundColor Yellow
+        Write-Host ""
+    }
+}
+
 # -- Display picker ------------------------------------------------------------
 Write-Host "Fetching usage..." -ForegroundColor DarkGray
 for ($i = 0; $i -lt $list.Count; $i++) {
@@ -114,12 +141,23 @@ if ($syncBack -and $currentAcct -and $chosen.Email -eq $currentAcct.Email) {
     if ($go -notmatch '^(y|yes)$') { Write-Host "Cancelled." -ForegroundColor Yellow; return }
 }
 
-if ($liveEmail -and -not $currentAcct) {
+if (($liveEmail -or $foreign) -and -not $currentAcct) {
     Write-Host ""
-    Write-Host "The Claude app is signed in as $liveEmail, which is NOT saved yet." -ForegroundColor Yellow
+    $who = if ($liveEmail) { $liveEmail } else { 'an account that could not be verified' }
+    Write-Host "The Claude app is signed in as $who, which is NOT saved yet." -ForegroundColor Yellow
     Write-Host "Switching now replaces that login (run 'claude-add-account' first to keep it)." -ForegroundColor Yellow
     $go = Read-Host "Switch anyway? [y/N]"
     if ($go -notmatch '^(y|yes)$') { Write-Host "Cancelled." -ForegroundColor Yellow; return }
+}
+
+if ($askRefresh -and $currentAcct.Email -ne $chosen.Email) {
+    Write-Host ""
+    Write-Host "The sign-in could not be checked." -ForegroundColor Yellow
+    $go = Read-Host "Is the Claude app signed in and showing $($currentAcct.Email)'s chats right now? [y/N]"
+    if ($go -notmatch '^(y|yes)$') {
+        $syncBack = $false
+        Write-Host "Keeping the saved copy of $($currentAcct.Email) as it was." -ForegroundColor DarkGray
+    }
 }
 
 # -- Perform the swap ----------------------------------------------------------

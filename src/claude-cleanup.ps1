@@ -3,7 +3,7 @@
 # token files). It never touches a saved account's current copy, the single
 # backup, or any login - and it deletes nothing without asking first.
 #
-# Cross-platform. The desktop-app part is Windows-only.
+# Cross-platform. The desktop-app part is Windows and macOS only.
 
 . (Join-Path $PSScriptRoot 'cc-common.ps1')
 
@@ -21,8 +21,8 @@ function Get-PathSizeMB($path) {
     return [math]::Round($sum / 1MB, 1)
 }
 
-# -- Desktop app (Windows) -----------------------------------------------------
-if ($PlatformWin) {
+# -- Desktop app (Windows, macOS) ----------------------------------------------
+if ($PlatformWin -or $PlatformMac) {
     . (Join-Path $PSScriptRoot 'desktop-common.ps1')
     Write-Host ""
     Write-Host "Desktop app  ($DtStore)" -ForegroundColor Cyan

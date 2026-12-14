@@ -45,6 +45,14 @@ if ($PlatformWin) {
     }
 }
 
+# 2b. Desktop shortcuts (macOS)
+if ((Test-Path variable:IsMacOS) -and $IsMacOS) {
+    foreach ($name in @('Claude Switch Account.command', 'Claude Code Switch.command')) {
+        $lnk = Join-Path (Join-Path $HOME 'Desktop') $name
+        if (Test-Path $lnk) { Remove-Item -Force $lnk; Write-Host " - removed Desktop shortcut '$name'" }
+    }
+}
+
 # 3. Managed block from the shell profiles
 $beginMark = '# >>> claude-account-switcher >>>'
 $endMark   = '# <<< claude-account-switcher <<<'

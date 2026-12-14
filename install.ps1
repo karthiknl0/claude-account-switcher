@@ -4,7 +4,8 @@
     One-line install:
       Windows (PowerShell):
         irm https://raw.githubusercontent.com/karthiknl0/claude-account-switcher/main/install.ps1 | iex
-      macOS / Linux (needs PowerShell - https://aka.ms/powershell):
+      macOS / Linux (needs PowerShell - https://aka.ms/powershell;
+      on macOS: brew install powershell):
         pwsh -c "irm https://raw.githubusercontent.com/karthiknl0/claude-account-switcher/main/install.ps1 | iex"
 
     Installs (Windows):
@@ -17,14 +18,17 @@
 
     Installs (macOS / Linux):
       - ~/.claude-tools/claude-code-*.ps1, cc-common.ps1
+      - macOS only: the desktop-app switcher too (claude-switch-account /
+        claude-add-account and two .command files on the Desktop)
       - claude-code-switch / claude-code-add / claude-switch-update functions
         and the `claude` wrapper in your shell (~/.bashrc and ~/.zshrc)
-      (The desktop-app switcher is Windows-only and is skipped.)
+      (Linux has no desktop-app switcher.)
 
     No npm required.
 
     To try an unreleased branch, set $env:CLAUDE_SWITCHER_REF to its name first
-    (and use that branch name in the URL above).
+    (and use that branch name in the URL above). To install from a local clone,
+    set $env:CLAUDE_SWITCHER_SOURCE to its folder and run its install.ps1.
 #>
 
 $Ref = 'main'
@@ -44,6 +48,12 @@ $CcCommonPath= Join-Path $ToolsDir 'cc-common.ps1'
 $DtCommonPath= Join-Path $ToolsDir 'desktop-common.ps1'
 $VersionPath = Join-Path $ToolsDir '.version'
 
+# A script from the local clone (CLAUDE_SWITCHER_SOURCE) or from GitHub.
+function Get-CasFile($rel, $out) {
+    if ($env:CLAUDE_SWITCHER_SOURCE) { Copy-Item -LiteralPath (Join-Path $env:CLAUDE_SWITCHER_SOURCE $rel) -Destination $out -Force -ErrorAction Stop }
+    else { Invoke-RestMethod -Uri "$RawBase/$rel" -OutFile $out }
+}
+
 # -- Platform detection ($IsWindows etc. only exist on PowerShell Core/7+) -----
 $PlatformWin = $true; $PlatformMac = $false
 if (Test-Path variable:IsWindows) { $PlatformWin = $IsWindows }
@@ -53,31 +63,33 @@ Write-Host ""
 Write-Host "=== Claude Account Switcher - installer ===" -ForegroundColor Cyan
 
 # 1. Fetch the scripts (CLI switcher works on every platform; the desktop
-#    switcher is Windows-only).
+#    switcher is Windows and macOS).
 Write-Host "[1/3] Installing scripts to $ToolsDir ..." -ForegroundColor Cyan
 New-Item -ItemType Directory -Force -Path $ToolsDir | Out-Null
 try {
-    Invoke-RestMethod -Uri "$RawBase/src/claude-code-switch.ps1" -OutFile $CcSwitchPath
-    Invoke-RestMethod -Uri "$RawBase/src/claude-code-add.ps1"    -OutFile $CcAddPath
-    Invoke-RestMethod -Uri "$RawBase/src/claude-code-doctor.ps1" -OutFile $CcDoctorPath
-    Invoke-RestMethod -Uri "$RawBase/src/claude-cleanup.ps1"     -OutFile $CleanupPath
-    Invoke-RestMethod -Uri "$RawBase/src/claude-code-statusline.ps1" -OutFile $StatusCmdPath
-    Invoke-RestMethod -Uri "$RawBase/src/claude-statusline.ps1"  -OutFile $StatusLinePath
-    Invoke-RestMethod -Uri "$RawBase/src/cc-common.ps1"          -OutFile $CcCommonPath
-    if ($PlatformWin) {
-        Invoke-RestMethod -Uri "$RawBase/src/desktop-common.ps1" -OutFile $DtCommonPath
-        Invoke-RestMethod -Uri "$RawBase/src/claude-switch.ps1"  -OutFile $SwitchPath
-        Invoke-RestMethod -Uri "$RawBase/src/claude-add.ps1"     -OutFile $AddPath
+    Get-CasFile 'src/claude-code-switch.ps1' $CcSwitchPath
+    Get-CasFile 'src/claude-code-add.ps1' $CcAddPath
+    Get-CasFile 'src/claude-code-doctor.ps1' $CcDoctorPath
+    Get-CasFile 'src/claude-cleanup.ps1' $CleanupPath
+    Get-CasFile 'src/claude-code-statusline.ps1' $StatusCmdPath
+    Get-CasFile 'src/claude-statusline.ps1' $StatusLinePath
+    Get-CasFile 'src/cc-common.ps1' $CcCommonPath
+    if ($PlatformMac) { Get-CasFile 'src/desktop-mac.ps1' (Join-Path $ToolsDir 'desktop-mac.ps1') }
+    if ($PlatformWin -or $PlatformMac) {
+        Get-CasFile 'src/desktop-common.ps1' $DtCommonPath
+        Get-CasFile 'src/claude-switch.ps1' $SwitchPath
+        Get-CasFile 'src/claude-add.ps1' $AddPath
     }
 } catch {
-    Write-Host "ERROR: could not download scripts from GitHub." -ForegroundColor Red
+    Write-Host "ERROR: could not get the scripts." -ForegroundColor Red
     Write-Host $_.Exception.Message -ForegroundColor Red
     return
 }
 
 # Record the installed version (used by the daily update check).
 try {
-    $ver = (Invoke-RestMethod -Uri "$RawBase/VERSION" -TimeoutSec 8).ToString().Trim()
+    if ($env:CLAUDE_SWITCHER_SOURCE) { $ver = (Get-Content (Join-Path $env:CLAUDE_SWITCHER_SOURCE 'VERSION') -Raw).Trim() }
+    else { $ver = (Invoke-RestMethod -Uri "$RawBase/VERSION" -TimeoutSec 8).ToString().Trim() }
     Set-Content -Path $VersionPath -Value $ver -Encoding ASCII
     Write-Host "      Installed version $ver" -ForegroundColor DarkGray
 } catch {}
@@ -131,7 +143,7 @@ function claude {
 }
 function claude-switch-update {
     Write-Host "Updating Claude Account Switcher..." -ForegroundColor Cyan
-    Remove-Item Env:CLAUDE_SWITCHER_REF -ErrorAction SilentlyContinue
+    Remove-Item Env:CLAUDE_SWITCHER_REF, Env:CLAUDE_SWITCHER_SOURCE -ErrorAction SilentlyContinue
     irm __RAW__/install.ps1 | iex
     Write-Host "Done. Open a new PowerShell window to load the updated commands." -ForegroundColor Green
 }
@@ -236,6 +248,10 @@ else {
         Write-Host "Install PowerShell (https://aka.ms/powershell) so the commands can run." -ForegroundColor Yellow
     }
 
+    if ($PlatformMac -and $PSVersionTable.PSVersion -lt [version]'7.2') {
+        Write-Host "WARNING: the desktop switcher needs PowerShell 7.2 or newer (brew upgrade powershell)." -ForegroundColor Yellow
+    }
+
     $beginMark = '# >>> claude-account-switcher >>>'
     $endMark   = '# <<< claude-account-switcher <<<'
     # Literal template (no PowerShell expansion) with __PLACEHOLDERS__ filled in below.
@@ -247,7 +263,7 @@ claude-code-add()    { pwsh -NoProfile -File "__CCADD__"; }
 claude-code-doctor() { pwsh -NoProfile -File "__CCDOCTOR__"; }
 claude-switch-cleanup() { pwsh -NoProfile -File "__CLEANUP__"; }
 claude-code-statusline() { pwsh -NoProfile -File "__STATUSCMD__" "$@"; }
-claude-switch-update() { CLAUDE_SWITCHER_REF= pwsh -NoProfile -Command "irm __RAW__/install.ps1 | iex"; }
+claude-switch-update() { CLAUDE_SWITCHER_REF= CLAUDE_SWITCHER_SOURCE= pwsh -NoProfile -Command "irm __RAW__/install.ps1 | iex"; }
 # Runs the real `claude` as the account chosen with claude-code-switch. Each
 # account has its own Claude Code config folder; the choice is the one line in
 # ~/.claude-cc-accounts/.active ('default' = your normal ~/.claude folder).
@@ -266,7 +282,11 @@ function claude {
 }
 __END__
 '@
+    if ($PlatformMac) {
+        $block = $block.Replace("# Claude Code account switcher (managed by claude-account-switcher installer)", "# Claude Code account switcher (managed by claude-account-switcher installer)`n# Desktop app (run from Terminal - it closes and reopens Claude):`nclaude-switch-account() { pwsh -NoProfile -File `"__SWITCH__`"; }`nclaude-add-account()    { pwsh -NoProfile -File `"__ADD__`"; }")
+    }
     $block = $block.Replace('__BEGIN__', $beginMark).Replace('__END__', $endMark)
+    $block = $block.Replace('__SWITCH__', $SwitchPath).Replace('__ADD__', $AddPath)
     $block = $block.Replace('__CCSWITCH__', $CcSwitchPath).Replace('__CCADD__', $CcAddPath)
     $block = $block.Replace('__CCDOCTOR__', $CcDoctorPath).Replace('__RAW__', $MainRawBase)
     $block = $block.Replace('__CLEANUP__', $CleanupPath).Replace('__STATUSCMD__', $StatusCmdPath)
@@ -292,11 +312,31 @@ __END__
         $touched += $rc
     }
 
+    # macOS: double-clickable Desktop shortcuts (they open in Terminal).
+    if ($PlatformMac) {
+        $desktop = Join-Path $HOME 'Desktop'
+        $pwshExe = (Get-Process -Id $PID).Path
+        foreach ($c in @('/opt/homebrew/bin/pwsh', '/usr/local/bin/pwsh')) {
+            if (Test-Path $c) { $pwshExe = $c; break }   # survives PowerShell upgrades
+        }
+        if (Test-Path $desktop) {
+            foreach ($s in @(@('Claude Switch Account.command', $SwitchPath), @('Claude Code Switch.command', $CcSwitchPath))) {
+                $lnk = Join-Path $desktop $s[0]
+                [System.IO.File]::WriteAllText($lnk, "#!/bin/sh`nexec `"$pwshExe`" -NoProfile -File `"$($s[1])`"`n", (New-Object System.Text.UTF8Encoding($false)))
+                & /bin/chmod 755 $lnk
+            }
+            Write-Host "      Desktop shortcuts: Claude Switch Account, Claude Code Switch" -ForegroundColor DarkGray
+        }
+    }
+
     Write-Host ""
-    Write-Host "Done! Claude Code account switcher is installed." -ForegroundColor Green
+    Write-Host "Done! Claude account switcher is installed." -ForegroundColor Green
     if ($PlatformMac) {
         Write-Host "Note: macOS stores the Claude Code login in the Keychain. The first time" -ForegroundColor DarkGray
         Write-Host "the switcher reads it (to show usage), macOS may ask you to Allow access." -ForegroundColor DarkGray
+        Write-Host ""
+        Write-Host "Desktop app: claude-add-account (save each account), claude-switch-account (switch)." -ForegroundColor Cyan
+        Write-Host "Run them from Terminal, not from inside Claude. Don't use the app's Log out." -ForegroundColor Gray
     }
     Write-Host ""
     Write-Host ("Updated: " + ($touched -join ', ')) -ForegroundColor DarkGray
