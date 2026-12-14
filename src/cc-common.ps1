@@ -402,7 +402,7 @@ function Test-ForUpdate {
         $tools     = Join-Path $HOME '.claude-tools'
         $checkFile = Join-Path $tools '.update-check'
         if (Test-Path $checkFile) {
-            if (((Get-Date) - (Get-Item $checkFile).LastWriteTime) -lt [TimeSpan]::FromDays(1)) { return }
+            if (((Get-Date) - (Get-Item $checkFile -Force).LastWriteTime) -lt [TimeSpan]::FromDays(1)) { return }
         }
         New-Item -ItemType File -Force -Path $checkFile | Out-Null
         (Get-Date -Format o) | Set-Content -Path $checkFile -ErrorAction SilentlyContinue

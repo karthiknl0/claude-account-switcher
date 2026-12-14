@@ -8,7 +8,7 @@ accounts) and **keep working where you left off** when one hits its limit.
 | | Windows | macOS | Linux |
 |---|:---:|:---:|:---:|
 | **Claude Code** (`claude` in the terminal) | ✅ | ✅ | ✅ |
-| **Claude desktop app** | ✅ | — | — |
+| **Claude desktop app** | ✅ | ✅ | — |
 
 No npm needed. Nothing is uploaded anywhere — everything stays on your computer.
 
@@ -30,7 +30,8 @@ No npm needed. Nothing is uploaded anywhere — everything stays on your compute
 irm https://raw.githubusercontent.com/karthiknl0/claude-account-switcher/main/install.ps1 | iex
 ```
 
-**macOS / Linux** — needs [PowerShell](https://aka.ms/powershell) installed:
+**macOS / Linux** — needs [PowerShell](https://aka.ms/powershell) installed
+(on macOS: `brew install powershell`):
 
 ```bash
 pwsh -c "irm https://raw.githubusercontent.com/karthiknl0/claude-account-switcher/main/install.ps1 | iex"
@@ -50,7 +51,7 @@ claude-code-add
   claude.ai as a different account, sign out there first or use a
   private/incognito window.
 
-### 3. Add your desktop app accounts (Windows)
+### 3. Add your desktop app accounts (Windows, macOS)
 
 > ⚠️ **Never use the app's "Log out" while doing this.** Logging out ends that
 > account's session on Anthropic's side and kills the saved copy.
@@ -63,6 +64,15 @@ claude-code-add
    screen (your first account is *not* logged out).
 4. Sign in as the next account and run `claude-add-account` again. Repeat.
 5. Answer **`n`** after the last account.
+
+**On macOS** run the same commands in **Terminal** (never inside Claude: the app
+is closed during the save). The first time in each run, macOS asks whether
+`security` may read **"Claude Safe Storage"**, the key that protects Claude's
+sign-in; the switcher uses it only to see which account is signed in. Enter
+your Mac login password if asked and choose **Allow**. *Always Allow* stops the question, but then any program running as
+you can read that key without being asked. If you choose *Deny*, saving and
+switching still work, but you type the email yourself, you are asked to confirm
+which account the app is showing, and the result is not verified.
 
 ### 4. Check it
 
@@ -105,10 +115,10 @@ claude --resume               # continue the same conversation on the new accoun
 - Applies to `claude` started from a terminal. Claude Code inside the desktop
   app or an editor extension uses its own login.
 
-### Desktop app (Windows)
+### Desktop app (Windows, macOS)
 
 Double-click **"Claude Switch Account"** on your Desktop, or run
-`claude-switch-account` in a PowerShell window:
+`claude-switch-account` in a PowerShell window (macOS: in Terminal):
 
 ```
 === Switch Claude account ===
@@ -122,7 +132,8 @@ Type the number. Claude closes, reopens as that account, and the switcher
 **confirms** the switch worked. If Claude rejected the saved sign-in, it tells
 you and offers to put you back on the account you were on.
 
-> ⚠️ Run it from its own PowerShell window or the Desktop shortcut — **not**
+> ⚠️ Run it from its own PowerShell window (macOS: Terminal) or the Desktop
+> shortcut — **not**
 > from inside a Claude session. Switching has to close the app for a few
 > seconds.
 
@@ -166,8 +177,8 @@ and the same project files.
 | `claude-code-add` | Add / re-sign-in a Claude Code account |
 | `claude-code-switch` | Choose which account `claude` runs as |
 | `claude-code-statusline on` / `off` | Show account + usage in Claude Code, with "compact now" advice |
-| `claude-add-account` | Save the account signed in to the desktop app *(Windows)* |
-| `claude-switch-account` | Switch the desktop app to another saved account *(Windows)* |
+| `claude-add-account` | Save the account signed in to the desktop app *(Windows, macOS)* |
+| `claude-switch-account` | Switch the desktop app to another saved account *(Windows, macOS)* |
 | `claude-code-doctor` | Check the setup (read-only) — run this first when something looks wrong |
 | `claude-switch-cleanup` | Show disk use; remove leftovers from older versions (asks first) |
 | `claude-switch-update` | Update to the latest version (then open a new terminal) |
@@ -203,7 +214,8 @@ Disk use does not grow as you switch:
   also overwritten every time.
 - A saved login is protected during that overwrite: a copy is only refreshed
   from a session verified to belong to that account, and the switch is
-  cancelled if the refreshed copy no longer contains the sign-in.
+  cancelled if the refreshed copy no longer contains the sign-in. (macOS
+  without Keychain access cannot check this, so it asks you to confirm first.)
 - Claude Code accounts keep **no copies** — each account is just its own
   signed-in folder; transcripts are shared, not duplicated.
 
@@ -283,6 +295,9 @@ result. Caches and the app's bundled Claude Code are left out.
 - If a newer Claude stores its sign-in differently, you get a confirmation
   question instead of a dead end; if the quick sign-in command changes,
   `claude-code-add` signs in inside Claude Code instead.
+- On macOS the method is the same as on Windows: the profile
+  (`~/Library/Application Support/Claude`, also when it is a link to another
+  disk) is saved and restored while the app is closed.
 - Every change is tested on Windows (PowerShell 5.1 and 7), macOS and Linux,
   and once a week against the newest Claude Code release.
 
@@ -313,8 +328,8 @@ Remove-Item -Recurse -Force ~/.claude-cc-accounts    # Claude Code account folde
 
 - **Use only accounts you own.** This is for moving between your own accounts,
   not for sharing accounts.
-- **Saved desktop copies only work on the PC they were made on** (they are
-  encrypted with a Windows key tied to your user). Don't copy
+- **Saved desktop copies only work on the computer they were made on** (they are
+  encrypted with a Windows key or a macOS Keychain key tied to your user). Don't copy
   `~/.claude-accounts` elsewhere and never upload it — it contains live logins.
 - **Anthropic can still ask you to sign in again** (session expiry, security
   check, organisation policy). No local tool can prevent that; just re-add the

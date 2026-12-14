@@ -53,6 +53,10 @@ jobs:
       - name: CLI switcher
         shell: pwsh
         run: ./tests/cli.tests.ps1
+      - name: Desktop switcher (macOS)
+        if: runner.os == 'macOS'
+        shell: pwsh
+        run: ./tests/desktop-mac.tests.ps1
 
   canary:
     name: Newest Claude Code still compatible

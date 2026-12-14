@@ -1,4 +1,5 @@
-# Shared helpers for the Claude DESKTOP app account switcher (Windows only).
+# Shared helpers for the Claude DESKTOP app account switcher (Windows and macOS;
+# the parts that differ on macOS are overridden in desktop-mac.ps1).
 # Dot-sourced by claude-add.ps1 / claude-switch.ps1 / claude-code-doctor.ps1.
 #
 # The desktop app keeps its login in its Electron profile (cookies, Local
@@ -21,7 +22,9 @@
 #
 # Must stay compatible with Windows PowerShell 5.1 - ASCII only.
 
-$DtStore   = Join-Path $env:USERPROFILE '.claude-accounts'
+$DtMac     = [bool]((Test-Path variable:IsMacOS) -and $IsMacOS)
+$DtHome    = if ($env:USERPROFILE) { $env:USERPROFILE } else { $HOME }
+$DtStore   = Join-Path $DtHome '.claude-accounts'
 $DtCurrent = Join-Path $DtStore '.current'
 $DtRawBase = 'https://raw.githubusercontent.com/karthiknl0/claude-account-switcher/main'
 $DtUtf8    = New-Object System.Text.UTF8Encoding($false)
@@ -43,10 +46,10 @@ function Join-Parts {
 # -- Update check (best-effort, cached once per day) ---------------------------
 function Test-ForUpdate {
     try {
-        $tools     = Join-Path $env:USERPROFILE '.claude-tools'
+        $tools     = Join-Path $DtHome '.claude-tools'
         $checkFile = Join-Path $tools '.update-check'
         if (Test-Path $checkFile) {
-            if (((Get-Date) - (Get-Item $checkFile).LastWriteTime) -lt [TimeSpan]::FromDays(1)) { return }
+            if (((Get-Date) - (Get-Item $checkFile -Force).LastWriteTime) -lt [TimeSpan]::FromDays(1)) { return }
         }
         New-Item -ItemType File -Force -Path $checkFile | Out-Null
         (Get-Date -Format o) | Set-Content -Path $checkFile -ErrorAction SilentlyContinue
@@ -375,7 +378,9 @@ public static class BCryptAesGcm
     }
 }
 '@
-try { [BCryptAesGcm] | Out-Null } catch { Add-Type -TypeDefinition $BCryptSrc -Language CSharp -ErrorAction SilentlyContinue }
+if (-not $DtMac) {
+    try { [BCryptAesGcm] | Out-Null } catch { Add-Type -TypeDefinition $BCryptSrc -Language CSharp -ErrorAction SilentlyContinue }
+}
 Add-Type -AssemblyName System.Security -ErrorAction SilentlyContinue
 Add-Type -AssemblyName System.Net.Http -ErrorAction SilentlyContinue
 
@@ -686,3 +691,7 @@ function Set-CurrentMarker($email) {
         [System.IO.File]::WriteAllText($DtCurrent, $email, $DtUtf8)
     } catch {}
 }
+
+# -- macOS --------------------------------------------------------------------
+# Same method, different plumbing: must stay LAST so it overrides the above.
+if ($DtMac) { . (Join-Path $PSScriptRoot 'desktop-mac.ps1') }

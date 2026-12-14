@@ -4,7 +4,7 @@
 # It only READS; it never changes anything and never prints a token.
 #
 # Cross-platform (Windows / Linux / macOS) - on Unix run with PowerShell (pwsh).
-# The desktop-app section is Windows-only.
+# The desktop-app section is Windows and macOS only.
 
 . (Join-Path $PSScriptRoot 'cc-common.ps1')
 
@@ -111,7 +111,7 @@ if ($legacy.Count -gt 0) {
 }
 
 # ============================================================= Desktop app ====
-if ($PlatformWin) {
+if ($PlatformWin -or $PlatformMac) {
     Write-Host ""
     Write-Host "-- Claude desktop app --" -ForegroundColor Cyan
     . (Join-Path $PSScriptRoot 'desktop-common.ps1')
